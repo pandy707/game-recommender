@@ -30,7 +30,7 @@ body.theater .cols{grid-template-columns:1fr}
 body.theater main{max-width:none}
 #left{position:sticky;top:64px}
 body.theater #left{position:static}
-.vid{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.vid{position:relative;width:min(100%,calc((100vh - 360px)*16/9));min-width:480px;margin:auto;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
 body.theater .vid{width:min(100%,calc((100vh - 170px)*16/9));margin:auto}
 .vid iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
 #blocked{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000d;color:#fff;text-align:center;padding:20px}
@@ -63,7 +63,8 @@ button[aria-pressed=true] .k{color:inherit;border-color:currentColor}
 #more[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#032521}
 #sUp[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#03200b}
 #sDown[aria-pressed=true]{background:var(--nah);border-color:var(--nah);color:#2a0610}
-#toast{min-height:38px;margin-top:6px;display:flex;align-items:center;gap:10px;color:var(--dim)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 14px;box-shadow:0 6px 24px #0006;max-width:min(90vw,720px)}
+#toast:empty{display:none}
 #side{display:flex;flex-direction:column;gap:8px;min-width:0}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;cursor:grab;user-select:none}
 .chips::-webkit-scrollbar{display:none}
@@ -131,7 +132,7 @@ kbd{font:12px ui-monospace,monospace;background:var(--card2);border:1px solid va
 <div id="left">
 <div class="vid" id="vidBox"><div id="yt"></div>
 <div id="blocked" hidden><b>This trailer won't play here.</b><span id="blkMsg"></span>
-<div class="row"><button id="blkYt">Open on YouTube ↗</button><button id="blkNext">Next game</button><button id="blkStay">Stay</button></div></div>
+<div class="row"><button id="blkYt">Open on YouTube ↗</button><button id="blkNext">Next game</button><button id="blkStay">Stay</button><button id="blkRetry">Try again</button></div></div>
 </div>
 <div id="pitch" hidden>
 <h3>The hook</h3><p class="hook" id="pHook"></p>
@@ -231,7 +232,7 @@ let rates=load('gr-rates',{}),fav=load('gr-fav',{}),more=load('gr-more',{}),thum
 const S=Object.assign({theme:'dark',bg:'',acc:'',w:1500,th:false,auto:false,mute:false},load('gr-set',{}));
 const V=Object.assign({tab:'play',cur:{play:null,make:null},show:{play:'un',make:'un'},genre:{play:'All',make:'All'},mood:{play:'All',make:'All'}},load('gr-view',{}));
 const saveSet=()=>store('gr-set',S),saveView=()=>store('gr-view',V);
-let q='',undos=[],player=null,ready=false,pendingVid=null,skipTimer=null;
+let q='',undos=[],player=null,ready=false,pendingVid=null,skipTimer=null,lastVid=null;
 
 const MOODS=['Chill','Intense','Story','Co-op','Competitive','Cozy'];
 const LBL={play:{want:'Want to play',ok:"It's ok",nah:'Nah',played:'Played it already',pAsk:'You played it. Did you like it?',like:'liked it',pok:'it was ok',pnah:"didn't like it"},
@@ -372,8 +373,8 @@ function loadTrailer(x,play){
   if(bad[x.id]){showBlocked(x,bad[x.id],false);return}
   if(!ready){pendingVid={id:x.trailer,play};return}
   try{
-    const now=player.getVideoData?.()?.video_id;
-    if(now===x.trailer){if(play)player.playVideo();return}
+    if(lastVid===x.trailer){if(play)player.playVideo();return}
+    lastVid=x.trailer;
     play?player.loadVideoById(x.trailer):player.cueVideoById(x.trailer);
     S.mute?player.mute():player.unMute();
   }catch(err){console.warn('player',err)}
@@ -390,9 +391,9 @@ window.onYouTubeIframeAPIReady=function(){
   player=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
     playerVars:{playsinline:1,rel:0,origin:location.origin},
     events:{
-      onReady(){ready=true;S.mute?player.mute():player.unMute();if(pendingVid){const p=pendingVid;pendingVid=null;p.play?player.loadVideoById(p.id):player.cueVideoById(p.id)}},
+      onReady(){ready=true;S.mute?player.mute():player.unMute();if(pendingVid){const p=pendingVid;pendingVid=null;lastVid=p.id;p.play?player.loadVideoById(p.id):player.cueVideoById(p.id)}},
       onStateChange(e){if(e.data===0&&S.auto&&mode()==='play')step(1,true)},
-      onError(e){const x=cur();if(!x||mode()!=='play')return;bad[x.id]=e.data;store('gr-bad',bad);renderList();showBlocked(x,e.data,true)}
+      onError(e){const x=cur();if(!x||mode()!=='play')return;if([100,101,150,153].includes(e.data)){bad[x.id]=e.data;store('gr-bad',bad);renderList()}showBlocked(x,e.data,true)}
     }});
 };
 (function(){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)})();
@@ -539,6 +540,7 @@ document.addEventListener('click',e=>{
     case'steamBtn':{const x=cur();if(x?.steam)window.open(steamUrl(x),'_blank','noopener');return}
     case'ytBtn':case'blkYt':{const x=cur();if(x?.trailer){pausePlayer();window.open(ytUrl(x),'_blank','noopener')}return}
     case'blkNext':clearTimeout(skipTimer);return step(1,true);
+    case'blkRetry':{clearTimeout(skipTimer);const x=cur();if(x){delete bad[x.id];store('gr-bad',bad);renderList();$('#blocked').hidden=true;try{lastVid=x.trailer;player.loadVideoById(x.trailer)}catch{}}return}
     case'blkStay':clearTimeout(skipTimer);$('#blkNext').textContent='Next game';return;
     case'copyNew':return copy(true);
     case'copyAll':return copy(false);
@@ -582,7 +584,8 @@ document.addEventListener('keydown',e=>{
   if(typing||e.altKey||e.metaKey)return;
   if(e.ctrlKey){if(e.key.toLowerCase()==='z'&&(V.tab==='play'||V.tab==='make')){e.preventDefault();doUndo()}return}
   if($('#help').open&&e.key!=='?')return;
-  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  let k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(e.code==='Slash')k=e.shiftKey?'?':'/';
   if(k==='?'){e.preventDefault();$('#help').open?$('#help').close():openHelp();return}
   if(k==='['||k===']'){const t=['play','make','stats','set'];setTab(t[(t.indexOf(V.tab)+(k===']'?1:3))%4]);return}
   if(k==='t'){$('#thBtn').click();return}
