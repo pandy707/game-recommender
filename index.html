@@ -712,9 +712,13 @@ function progress(){
 window.ART=window.ART||{};
 let artP=null,artI=0,artRaf=0,artLast=0;const artIdx={};
 function addScript(src){return new Promise(ok=>{const s=document.createElement('script');s.src=src;s.onload=s.onerror=()=>ok();document.head.appendChild(s)})}
-function ensureArt(){if(artP)return artP;return artP=addScript('art/pixelkit.js?v=2').then(()=>Promise.all(G.filter(x=>x.mode==='make').map(x=>addScript('art/'+x.id+'.js?v=2'))))}
+function ensureArt(){if(artP)return artP;return artP=addScript('art/pixelkit.js?v=3').then(()=>Promise.all(G.filter(x=>x.mode==='make').map(x=>addScript('art/'+x.id+'.js?v=3'))))}
 function paint(cv,shot,t){const g=cv.getContext('2d');g.imageSmoothingEnabled=false;try{shot.draw(g,t)}catch(err){console.warn('art',shot.label,err);g.fillStyle='#200';g.fillRect(0,0,320,180)}}
-function listArt(){$$('#list canvas[data-art]').forEach(cv=>{if(cv.dataset.done)return;const A=window.ART[cv.dataset.art];if(!A)return;cv.dataset.done=1;paint(cv,A.shots[0],0)})}
+/* List thumbnails: one per idle moment, so opening Make never freezes the page. */
+const thumbCache={};let listQ=false;
+function listArt(){if(listQ)return;listQ=true;const step=()=>{const cv=[...document.querySelectorAll('#list canvas[data-art]')].find(c=>!c.dataset.done);if(!cv){listQ=false;return}const id=cv.dataset.art,A=window.ART[id];cv.dataset.done=1;
+  if(A){if(!thumbCache[id]){const c=document.createElement('canvas');c.width=320;c.height=180;paint(c,A.shots[0],0);thumbCache[id]=c}cv.getContext('2d').drawImage(thumbCache[id],0,0)}
+  (window.requestIdleCallback||setTimeout)(step,{timeout:300})};setTimeout(step,250)}
 function showArt(x){
   artI=artIdx[x.id]||0;$('#artCap').textContent='Loading art…';
   ensureArt().then(()=>{
