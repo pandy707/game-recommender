@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Recommender</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<style>
+:root{--bg:#0d1016;--ink:#e9edf5;--acc:#7c5cff;--ok:#3fcf6a;--mid:#f2b02e;--nah:#ff4d6a;--knew:#4fb6ff;--fav:#ff4f9a;--teal:#29d3c2;
+--card:color-mix(in srgb,var(--bg) 90%,var(--ink));--card2:color-mix(in srgb,var(--bg) 80%,var(--ink));--line:color-mix(in srgb,var(--bg) 72%,var(--ink));--dim:color-mix(in srgb,var(--ink) 60%,var(--bg));--appw:1500px}
+:root.light{--bg:#f3f4f8;--ink:#161a22}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+button{font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;transition:transform .09s,background .15s,border-color .15s;white-space:nowrap}
+button:hover{border-color:var(--acc)}
+button:active,button.pop{transform:scale(.92)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+input[type=search],textarea,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:var(--appw);margin:auto;display:flex;align-items:center;gap:8px;padding:10px 18px}
+.bar h1{font-size:18px;margin:0 14px 0 0}
+.tabs{display:flex;gap:6px}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.bar .sp{flex:1}
+main{max-width:var(--appw);margin:auto;padding:16px 18px 40px}
+.cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);gap:18px;align-items:start}
+body.theater .cols{grid-template-columns:1fr}
+body.theater main{max-width:none}
+#left{position:sticky;top:64px}
+body.theater #left{position:static}
+.vid{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+body.theater .vid{width:min(100%,calc((100vh - 170px)*16/9));margin:auto}
+.vid iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+#blocked{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000d;color:#fff;text-align:center;padding:20px}
+#blocked[hidden]{display:none}
+#pitch{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 35%,var(--card)),var(--card));border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+#pitch h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+#pitch p{margin:0 0 14px}
+#pitch .hook{font-size:20px;font-weight:600}
+.info{margin-top:12px}
+.ttl{display:flex;align-items:flex-start;gap:8px}
+.ttl h2{margin:0;font-size:24px;flex:1}
+.meta{color:var(--dim);margin:2px 0 6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tag{font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--dim)}
+.tag.mood{border-color:var(--acc);color:var(--ink)}
+#whyMine{margin:8px 0 2px;color:var(--teal)}
+#whyMe{margin:2px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.rate button{flex:1;padding:10px 8px;font-weight:600}
+.rate button[aria-pressed=true][data-r=want],.sub [aria-pressed=true][data-k=like]{background:var(--ok);border-color:var(--ok);color:#03200b}
+.rate button[aria-pressed=true][data-r=ok],.sub [aria-pressed=true][data-k=ok],.sub [aria-pressed=true][data-q]{background:var(--mid);border-color:var(--mid);color:#2a1d00}
+.rate button[aria-pressed=true][data-r=nah],.sub [aria-pressed=true][data-k=nah]{background:var(--nah);border-color:var(--nah);color:#2a0610}
+.rate button[aria-pressed=true][data-r=played]{background:var(--knew);border-color:var(--knew);color:#04223a}
+.sub{display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.sub.on{display:flex}
+.sub span{color:var(--dim)}
+.k{display:inline-block;font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:5px;font-weight:400}
+button[aria-pressed=true] .k{color:inherit;border-color:currentColor}
+#fav[aria-pressed=true]{background:var(--fav);border-color:var(--fav)}
+#more[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#032521}
+#sUp[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#03200b}
+#sDown[aria-pressed=true]{background:var(--nah);border-color:var(--nah);color:#2a0610}
+#toast{min-height:38px;margin-top:6px;display:flex;align-items:center;gap:10px;color:var(--dim)}
+#side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;cursor:grab;user-select:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{border-radius:99px;padding:5px 12px;font-size:13.5px}
+.chips.drag{cursor:grabbing}
+.chips.drag button{pointer-events:none}
+#list{list-style:none;margin:0;padding:0;max-height:calc(100vh - 360px);min-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+#list li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s,transform .09s}
+#list li:hover{background:var(--card)}
+#list li:active{transform:scale(.985)}
+#list li.cur{background:color-mix(in srgb,var(--acc) 22%,var(--bg))}
+#list img,#list .thumb{width:96px;height:54px;border-radius:7px;object-fit:cover;flex:none;background:var(--card2)}
+#list .thumb{display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--acc),var(--teal));color:#fff}
+#list .t{flex:1;min-width:0}
+#list .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .t span{color:var(--dim);font-size:13px}
+.r{font-size:12px;border:1px solid;border-radius:99px;padding:1px 8px;white-space:nowrap}
+.r.want{color:var(--ok)}.r.ok{color:var(--mid)}.r.nah,.r.bad{color:var(--nah)}.r.played{color:var(--knew)}
+.h{color:var(--fav)}
+.empty{color:var(--dim);padding:16px}
+h4{margin:10px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+textarea{width:100%;min-height:90px;display:none;margin-top:6px}
+#unsent{color:var(--dim);font-size:13px}
+.page{max-width:900px;margin:auto}
+.set label{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.set label:last-child{border-bottom:0}
+.set small{display:block;color:var(--dim);font-size:12.5px}
+.seg{display:flex;gap:4px}
+.swatch{display:flex;gap:6px;padding:6px 0}
+.swatch button{width:26px;height:26px;border-radius:50%;padding:0}
+input[type=range]{width:260px;accent-color:var(--acc)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.bars div{display:grid;grid-template-columns:120px 1fr 70px;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}
+.bars i{display:block;height:10px;border-radius:5px;background:var(--acc)}
+.bars .tr{background:var(--card2);border-radius:5px}
+.bars span:last-child{color:var(--dim);text-align:right}
+.big{font-size:30px;font-weight:700}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:560px;width:90%}
+dialog::backdrop{background:#0008}
+dialog table{width:100%;border-collapse:collapse}
+dialog td{padding:4px 6px;border-bottom:1px solid var(--line)}
+dialog td:first-child{white-space:nowrap}
+kbd{font:12px ui-monospace,monospace;background:var(--card2);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<h1>🎮 Game Recommender</h1>
+<div class="tabs" role="tablist">
+<button role="tab" data-tab="play" aria-selected="true">Play</button>
+<button role="tab" data-tab="make" aria-selected="false">Make</button>
+<button role="tab" data-tab="stats" aria-selected="false">Stats</button>
+<button role="tab" data-tab="set" aria-selected="false">Settings</button>
+</div>
+<span class="sp"></span>
+<button id="thBtn" aria-pressed="false" title="Theater mode (T)">⤢ Theater</button>
+<button id="helpBtn" title="Keyboard shortcuts (?)">? Keys</button>
+</div></header>
+
+<main>
+<section id="vMain" class="cols">
+<div id="left">
+<div class="vid" id="vidBox"><div id="yt"></div>
+<div id="blocked" hidden><b>This trailer won't play here.</b><span id="blkMsg"></span>
+<div class="row"><button id="blkYt">Open on YouTube ↗</button><button id="blkNext">Next game</button><button id="blkStay">Stay</button></div></div>
+</div>
+<div id="pitch" hidden>
+<h3>The hook</h3><p class="hook" id="pHook"></p>
+<h3>Core loop</h3><p id="pLoop"></p>
+<h3>Art style</h3><p id="pArt"></p>
+<h3>Why it fits you</h3><p id="pWhy"></p>
+</div>
+<div class="info">
+<div class="ttl"><h2 id="title">Loading…</h2><button id="fav" aria-pressed="false" title="Favorite (F)">♡</button></div>
+<p class="meta" id="meta"></p>
+<div class="tags" id="tags"></div>
+<p id="whyMine"></p>
+<p id="whyMe"></p>
+<div class="row rate">
+<button data-r="want">Want to play<span class="k">1</span></button>
+<button data-r="ok">It's ok<span class="k">2</span></button>
+<button data-r="nah">Nah<span class="k">3</span></button>
+<button data-r="played">Played it already<span class="k">4</span></button>
+</div>
+<div class="row sub" id="okRow"><span>How ok?</span><button data-q="lo">Kinda ok<span class="k">1</span></button><button data-q="hi">Pretty good<span class="k">2</span></button></div>
+<div class="row sub" id="plRow"><span id="plAsk">You played it. Did you like it?</span><button data-k="like">Liked it<span class="k">1</span></button><button data-k="ok">It was ok<span class="k">2</span></button><button data-k="nah">Didn't like it<span class="k">3</span></button></div>
+<div class="row">
+<button id="more" aria-pressed="false">More like this<span class="k">M</span></button>
+<button id="sUp" aria-pressed="false"></button>
+<button id="sDown" aria-pressed="false"></button>
+</div>
+<div class="row">
+<button id="prev">◀ Prev<span class="k">←</span></button>
+<button id="next">Next ▶<span class="k">→</span></button>
+<button id="steamBtn">Open on Steam ↗<span class="k">S</span></button>
+<button id="ytBtn">Open on YouTube ↗<span class="k">Y</span></button>
+</div>
+<div id="toast" aria-live="polite"></div>
+</div>
+</div>
+
+<div id="side">
+<div class="chips" id="moods" role="group" aria-label="Mood"></div>
+<div class="chips" id="genres" role="group" aria-label="Genre"></div>
+<div class="chips" id="shows" role="group" aria-label="Show"></div>
+<input id="q" type="search" placeholder="Search  ( / )" aria-label="Search">
+<h4 id="lh"></h4>
+<ol id="list"></ol>
+<div class="box">
+<div class="row" style="margin-top:0"><button id="copyNew">Copy new ratings<span class="k">C</span></button><button id="copyAll">Copy all</button><span id="unsent"></span></div>
+<div class="row" style="margin-bottom:0"><button id="wish">Copy ♥ wishlist (Steam links)<span class="k">W</span></button></div>
+<textarea id="copyBox" readonly aria-label="Copied text"></textarea>
+</div>
+</div>
+</section>
+
+<section id="vStats" class="page" hidden><div id="stats"></div></section>
+
+<section id="vSet" class="page" hidden>
+<h4>Look</h4>
+<div class="box set">
+<label><span>Theme</span><span class="seg" id="theme"><button data-t="dark">Dark</button><button data-t="light">Light</button></span></label>
+<label><span>Background color<small>Any color you want</small></span><input type="color" id="bgc" aria-label="Background color"></label>
+<div class="swatch" id="bgSw"></div>
+<label><span>Accent color<small>Buttons and highlights</small></span><input type="color" id="accc" aria-label="Accent color"></label>
+<div class="swatch" id="accSw"></div>
+<div class="row"><button id="resetLook">Reset colors</button></div>
+<label><span>App width<small id="wv"></small></span><input type="range" id="oW" min="1000" max="2600" step="20" aria-label="App width"></label>
+<label><span>Theater mode<small>Big trailer, list below. Shortcut: T</small></span><input type="checkbox" id="oTh"></label>
+</div>
+<h4>Trailers</h4>
+<div class="box set">
+<label><span>Autoplay next trailer<small>When a trailer ends, or after you rate, the next one starts by itself</small></span><input type="checkbox" id="oAuto"></label>
+<label><span>Mute trailers</span><input type="checkbox" id="oMute"></label>
+</div>
+<h4>Your data</h4>
+<div class="box">
+<p style="margin-top:0">Your ratings only live in this browser on this PC. Save a backup file, or move them to another PC with a sync code.</p>
+<div class="row"><button id="bkSave">Save backup file</button><button id="bkLoad">Load backup file</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+<div class="row"><button id="syCopy">Copy sync code</button><button id="syPaste">Paste sync code</button></div>
+<textarea id="syBox" placeholder="Paste a sync code here, then click Paste sync code again" aria-label="Sync code"></textarea>
+</div>
+<p class="meta">Version 1.0</p>
+</section>
+</main>
+
+<dialog id="help">
+<h3 style="margin-top:0">Keyboard shortcuts</h3>
+<table id="keyTable"></table>
+<p class="meta">Keys don't reach the page while you're clicked into the video. Click anywhere outside the video (or press Esc twice) to get them back.</p>
+<div class="row"><button id="helpClose">Close</button></div>
+</dialog>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+let G=[];
+let rates=load('gr-rates',{}),fav=load('gr-fav',{}),more=load('gr-more',{}),thumbs=load('gr-thumbs',{}),sent=load('gr-sent',{}),bad=load('gr-bad',{});
+const S=Object.assign({theme:'dark',bg:'',acc:'',w:1500,th:false,auto:false,mute:false},load('gr-set',{}));
+const V=Object.assign({tab:'play',cur:{play:null,make:null},show:{play:'un',make:'un'},genre:{play:'All',make:'All'},mood:{play:'All',make:'All'}},load('gr-view',{}));
+const saveSet=()=>store('gr-set',S),saveView=()=>store('gr-view',V);
+let q='',undos=[],player=null,ready=false,pendingVid=null,skipTimer=null;
+
+const MOODS=['Chill','Intense','Story','Co-op','Competitive','Cozy'];
+const LBL={play:{want:'Want to play',ok:"It's ok",nah:'Nah',played:'Played it already',pAsk:'You played it. Did you like it?',like:'liked it',pok:'it was ok',pnah:"didn't like it"},
+           make:{want:'Want to make',ok:"It's ok",nah:'Nah',played:'Seen it already',pAsk:'You\'ve seen this idea before. Did you like it?',like:'liked it',pok:'it was ok',pnah:"didn't like it"}};
+const mode=()=>V.tab==='make'?'make':'play';
+const R=id=>rates[id];
+const likes=id=>{const r=R(id);return !!r&&(r.r==='want'||(r.r==='played'&&r.k==='like'))};
+const isNah=id=>{const r=R(id);return !!r&&(r.r==='nah'||(r.r==='played'&&r.k==='nah'))};
+const tkey=x=>x.mode==='make'?'g:'+x.genre:'s:'+x.studio;
+const tname=x=>x.mode==='make'?x.genre:x.studio;
+const byId=id=>G.find(x=>x.id===id);
+const cur=()=>byId(V.cur[mode()]);
+const ytUrl=x=>'https://www.youtube.com/watch?v='+encodeURIComponent(x.trailer);
+const steamUrl=x=>'https://store.steampowered.com/app/'+x.steam+'/';
+
+function tag(x){
+  const r=R(x.id),L=LBL[x.mode];
+  if(!r)return bad[x.id]?['bad',"Can't play"]:null;
+  if(r.r==='ok')return['ok',r.q==='hi'?'Pretty good':r.q==='lo'?'Kinda ok':"It's ok"];
+  if(r.r==='played')return['played',(x.mode==='make'?'Seen':'Played')+(r.k?' · '+{like:'liked',ok:'ok',nah:'nah'}[r.k]:'')];
+  return[r.r,L[r.r]];
+}
+
+/* ---------- look ---------- */
+function applyLook(){
+  document.documentElement.classList.toggle('light',S.theme==='light');
+  const st=document.documentElement.style;
+  S.bg?st.setProperty('--bg',S.bg):st.removeProperty('--bg');
+  S.acc?st.setProperty('--acc',S.acc):st.removeProperty('--acc');
+  st.setProperty('--appw',S.w+'px');
+  document.body.classList.toggle('theater',!!S.th);
+  $('#thBtn').setAttribute('aria-pressed',!!S.th);$('#oTh').checked=!!S.th;
+  $$('#theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===S.theme));
+  const cs=getComputedStyle(document.documentElement);
+  $('#bgc').value=toHex(cs.getPropertyValue('--bg'));$('#accc').value=toHex(cs.getPropertyValue('--acc'));
+  $('#oW').value=S.w;$('#wv').textContent=S.w+' px wide';$('#oAuto').checked=!!S.auto;$('#oMute').checked=!!S.mute;
+}
+function toHex(c){c=c.trim();if(/^#[0-9a-f]{6}$/i.test(c))return c;const d=document.createElement('div');d.style.color=c;document.body.appendChild(d);const m=getComputedStyle(d).color.match(/\d+/g)||[0,0,0];d.remove();return'#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join('')}
+const BGS=['#0d1016','#14101f','#0f1a14','#1a1010','#101a24','#f3f4f8','#fff7ec'],ACCS=['#7c5cff','#ff6b3d','#29d3c2','#3fcf6a','#ff4f9a','#f2b02e','#4fb6ff'];
+$('#bgSw').innerHTML=BGS.map(c=>`<button style="background:${c}" data-bg="${c}" aria-label="Background ${c}"></button>`).join('');
+$('#accSw').innerHTML=ACCS.map(c=>`<button style="background:${c}" data-acc="${c}" aria-label="Accent ${c}"></button>`).join('');
+
+/* ---------- toast + undo ---------- */
+let tt;
+function toast(t,canUndo){clearTimeout(tt);$('#toast').innerHTML=esc(t)+(canUndo&&undos.length?' <button id="undo">Undo<span class="k">U</span></button>':'');tt=setTimeout(()=>{$('#toast').textContent=''},6000)}
+function snap(kind,key,label){const src={rates,fav,more,thumbs}[kind];undos.push({kind,key,prev:src[key]===undefined?undefined:JSON.parse(JSON.stringify(src[key])),cur:V.cur[mode()],tab:mode(),label});if(undos.length>50)undos.shift()}
+function doUndo(){
+  const u=undos.pop();if(!u){toast('Nothing to undo.');return}
+  const src={rates,fav,more,thumbs}[u.kind];
+  if(u.prev===undefined)delete src[u.key];else src[u.key]=u.prev;
+  store('gr-'+u.kind,src);
+  if(u.tab!==mode())setTab(u.tab);
+  V.cur[u.tab]=u.cur;saveView();show(false);renderList();toast('Undone: '+u.label+'.',true);
+}
+
+/* ---------- list ---------- */
+function visible(m=mode()){
+  return G.filter(x=>x.mode===m).filter(x=>{
+    const down=thumbs[tkey(x)]==='down',r=R(x.id)?.r;
+    if(V.show[m]==='hid')return down;
+    if(down)return false;
+    switch(V.show[m]){case'un':if(r)return false;break;case'fav':if(!fav[x.id])return false;break;case'like':if(!likes(x.id))return false;break;case'nah':if(!isNah(x.id))return false;break}
+    if(V.genre[m]!=='All'&&x.genre!==V.genre[m])return false;
+    if(V.mood[m]!=='All'&&x.mood!==V.mood[m])return false;
+    if(q){const s=(x.title+' '+x.studio+' '+x.genre+' '+x.mood+' '+(x.tags||[]).join(' ')).toLowerCase();if(!q.toLowerCase().split(/\s+/).every(w=>s.includes(w)))return false}
+    return true;
+  }).sort((a,b)=>((thumbs[tkey(b)]==='up')-(thumbs[tkey(a)]==='up'))||(b.round-a.round)||(a.n-b.n));
+}
+function chips(){
+  const m=mode(),items=G.filter(x=>x.mode===m);
+  const genres=['All',...new Set(items.map(x=>x.genre))];
+  $('#genres').innerHTML=genres.map(g=>`<button data-genre="${esc(g)}" aria-pressed="${V.genre[m]===g}">${g==='All'?'All genres':esc(g)}</button>`).join('');
+  $('#moods').innerHTML=['All',...MOODS].map(g=>`<button data-mood="${esc(g)}" aria-pressed="${V.mood[m]===g}">${g==='All'?'Any mood':esc(g)}</button>`).join('');
+  const SH=[['un','Unrated'],['all','All'],['fav','♥ Favorites'],['like','Liked'],['nah','Nah'],['hid','🚫 Hidden']];
+  $('#shows').innerHTML=SH.map(([k,t])=>`<button data-show="${k}" aria-pressed="${V.show[m]===k}">${t}</button>`).join('');
+}
+function renderList(){
+  const m=mode(),v=visible();chips();
+  const name={un:'Up next',all:'All',fav:'Favorites',like:'Liked',nah:'Nah',hid:'Hidden ('+(m==='make'?'genres':'studios')+' you 👎)'}[V.show[m]];
+  $('#lh').textContent=(m==='make'?'Ideas · ':'Games · ')+name+' ('+v.length+')';
+  $('#list').innerHTML=v.length?v.map(x=>{const t=tag(x);return `<li data-id="${esc(x.id)}" class="${x.id===V.cur[m]?'cur':''}">${x.trailer?`<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(x.trailer)}/mqdefault.jpg">`:`<span class="thumb">${esc(x.title[0])}</span>`}<span class="t"><b>${x.star?'★ ':''}${esc(x.title)}</b><span>R${x.round} · ${esc(x.mode==='make'?x.genre:x.studio)} · ${esc(x.mood)}</span></span>${thumbs[tkey(x)]==='up'?'<span title="You 👍 this">👍</span>':''}${fav[x.id]?'<span class="h">♥</span>':''}${more[x.id]?'<span title="More like this">➕</span>':''}${t?`<span class="r ${t[0]}">${esc(t[1])}</span>`:''}</li>`}).join(''):'<p class="empty">Nothing here. Try another filter, or paste your ratings to Claude for a new round.</p>';
+  const n=pending().length;$('#unsent').textContent=n?n+' new since last copy':'All sent';
+  $('#list li.cur')?.scrollIntoView({block:'nearest'});
+}
+
+/* ---------- why this game (from your ratings) ---------- */
+function whyMine(x){
+  const m=x.mode,others=G.filter(y=>y.mode===m&&y.id!==x.id);
+  if(thumbs[tkey(x)]==='up')return'👍 You asked for more '+tname(x)+'.';
+  const lk=others.filter(y=>likes(y.id)||fav[y.id]);
+  if(m==='play'){const s=lk.find(y=>y.studio===x.studio);if(s)return'Same studio as '+s.title+', which you liked.'}
+  const mo=others.find(y=>more[y.id]&&(y.genre===x.genre||y.tags?.some(t=>x.tags?.includes(t))));
+  if(mo)return'You hit "More like this" on '+mo.title+'. This is close to it.';
+  const tg=lk.find(y=>y.tags?.some(t=>x.tags?.includes(t)));
+  if(tg){const t=tg.tags.find(t=>x.tags.includes(t));return'Shares "'+t+'" with '+tg.title+', which you liked.'}
+  const g=lk.find(y=>y.genre===x.genre);if(g)return'Same genre as '+g.title+', which you liked.';
+  const nh=others.filter(y=>isNah(y.id)&&y.genre===x.genre).length;
+  if(nh)return'Heads up: you said nah to '+nh+' '+x.genre+' pick'+(nh>1?'s':'')+'. This one tests it again.';
+  if(x.star)return'★ One of my top picks this round.';
+  return'New lane to test: '+x.genre+'.';
+}
+
+/* ---------- show the current game ---------- */
+function show(play){
+  const m=mode();let x=cur();
+  if(!x){x=visible()[0]||G.find(y=>y.mode===m);if(!x)return;V.cur[m]=x.id;saveView()}
+  const L=LBL[m],r=R(x.id);
+  $('#title').textContent=(x.star?'★ ':'')+x.title;
+  $('#meta').textContent=m==='make'?'Original idea · Round '+x.round+' · #'+x.n:[x.studio,x.year].filter(Boolean).join(' · ')+' · Round '+x.round+' · #'+x.n;
+  $('#tags').innerHTML=`<span class="tag mood">${esc(x.mood)}</span><span class="tag">${esc(x.genre)}</span>`+(x.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('');
+  $('#whyMine').textContent='Why this: '+whyMine(x);
+  $('#whyMe').textContent=m==='play'?x.why:'';
+  $$('.rate button').forEach(b=>{b.setAttribute('aria-pressed',r?.r===b.dataset.r);b.firstChild.textContent=L[b.dataset.r]});
+  $$('#okRow [data-q]').forEach(b=>b.setAttribute('aria-pressed',r?.r==='ok'&&r.q===b.dataset.q));
+  $$('#plRow [data-k]').forEach(b=>b.setAttribute('aria-pressed',r?.r==='played'&&r.k===b.dataset.k));
+  $('#plAsk').textContent=L.pAsk;
+  if(r?.r!=='ok')$('#okRow').classList.remove('on');
+  if(r?.r!=='played')$('#plRow').classList.remove('on');
+  $('#fav').setAttribute('aria-pressed',!!fav[x.id]);$('#fav').textContent=fav[x.id]?'♥':'♡';
+  $('#more').setAttribute('aria-pressed',!!more[x.id]);
+  const tn=tname(x),td=thumbs[tkey(x)];
+  $('#sUp').innerHTML='👍 '+(m==='make'?'More ':'')+esc(tn)+'<span class="k">G</span>';$('#sUp').setAttribute('aria-pressed',td==='up');
+  $('#sDown').innerHTML='👎 Hide '+esc(tn)+'<span class="k">H</span>';$('#sDown').setAttribute('aria-pressed',td==='down');
+  $('#sUp').title=m==='make'?'More ideas in this genre (sorts first)':'More from this studio (sorts first)';
+  $('#sDown').title=m==='make'?'Hide this genre':'Hide this studio';
+  $('#steamBtn').hidden=!x.steam;$('#ytBtn').hidden=!x.trailer;
+  $('#vidBox').hidden=m==='make';$('#pitch').hidden=m!=='make';
+  if(m==='make'){$('#pHook').textContent=x.hook||'';$('#pLoop').textContent=x.loop||'';$('#pArt').textContent=x.art||'';$('#pWhy').textContent=x.why||'';pausePlayer()}
+  else loadTrailer(x,play);
+  $$('#list li').forEach(li=>li.classList.toggle('cur',li.dataset.id===x.id));
+  $('#list li.cur')?.scrollIntoView({block:'nearest'});
+}
+
+/* ---------- YouTube player ---------- */
+function loadTrailer(x,play){
+  clearTimeout(skipTimer);$('#blocked').hidden=true;
+  if(!x.trailer){pausePlayer();return}
+  if(bad[x.id]){showBlocked(x,bad[x.id],false);return}
+  if(!ready){pendingVid={id:x.trailer,play};return}
+  try{
+    const now=player.getVideoData?.()?.video_id;
+    if(now===x.trailer){if(play)player.playVideo();return}
+    play?player.loadVideoById(x.trailer):player.cueVideoById(x.trailer);
+    S.mute?player.mute():player.unMute();
+  }catch(err){console.warn('player',err)}
+}
+function pausePlayer(){try{ready&&player.pauseVideo()}catch{}}
+function showBlocked(x,code,auto){
+  pausePlayer();
+  $('#blkMsg').textContent='YouTube says the owner blocked it from playing on other sites, or it was removed (error '+code+').';
+  $('#blocked').hidden=false;
+  if(auto){let n=5;const tick=()=>{$('#blkNext').textContent='Next game in '+n+'…';if(n--<=0){$('#blkNext').textContent='Next game';step(1,true);return}skipTimer=setTimeout(tick,1000)};tick()}
+  else $('#blkNext').textContent='Next game';
+}
+window.onYouTubeIframeAPIReady=function(){
+  player=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',width:'100%',height:'100%',
+    playerVars:{playsinline:1,rel:0,origin:location.origin},
+    events:{
+      onReady(){ready=true;S.mute?player.mute():player.unMute();if(pendingVid){const p=pendingVid;pendingVid=null;p.play?player.loadVideoById(p.id):player.cueVideoById(p.id)}},
+      onStateChange(e){if(e.data===0&&S.auto&&mode()==='play')step(1,true)},
+      onError(e){const x=cur();if(!x||mode()!=='play')return;bad[x.id]=e.data;store('gr-bad',bad);renderList();showBlocked(x,e.data,true)}
+    }});
+};
+(function(){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)})();
+/* Give keys back to the page when the video steals focus. */
+window.addEventListener('blur',()=>setTimeout(()=>{const a=document.activeElement;if(a&&a.tagName==='IFRAME'){a.blur();window.focus()}},150));
+
+/* ---------- navigation ---------- */
+function pick(id,play){const x=byId(id);if(!x)return;if(x.mode!==mode())setTab(x.mode);V.cur[mode()]=id;saveView();show(play)}
+function step(d,play){
+  const v=visible();if(!v.length){toast('Nothing in this list.');return}
+  let i=v.findIndex(x=>x.id===V.cur[mode()]);
+  i=i<0?(d>0?0:v.length-1):(i+d+v.length)%v.length;
+  pick(v[i].id,play??S.auto);
+}
+function nextUnrated(fromList){
+  const m=mode(),v=fromList,i=v.findIndex(x=>x.id===V.cur[m]);
+  for(let k=1;k<=v.length;k++){const y=v[(i+k)%v.length];if(!R(y.id)&&y.id!==V.cur[m]){pick(y.id,S.auto);return}}
+  show(false);
+}
+
+/* ---------- rating ---------- */
+function setRate(x,val,label,keep){const u=undos[undos.length-1];if(keep&&u&&u.kind==='rates'&&u.key===x.id)u.label=label+' on '+x.title;else snap('rates',x.id,label+' on '+x.title);if(val)rates[x.id]=val;else delete rates[x.id];store('gr-rates',rates)}
+function rate(r){
+  const x=cur();if(!x)return;const L=LBL[x.mode],before=visible();
+  if(r==='ok'){setRate(x,{r:'ok',at:Date.now()},L.ok);renderList();show(false);$('#okRow').classList.add('on');toast('Saved: '+L.ok+'. Kinda ok or pretty good? (1 / 2)',true);return}
+  if(r==='played'){setRate(x,{r:'played',at:Date.now()},L.played);renderList();show(false);$('#plRow').classList.add('on');toast('Saved: '+L.played+'. Did you like it? (1 / 2 / 3)',true);return}
+  setRate(x,{r,at:Date.now()},L[r]);toast('Saved: '+L[r]+' — '+x.title,true);renderList();nextUnrated(before);
+}
+function okQ(qv){const x=cur();if(!x)return;const before=visible();setRate(x,{r:'ok',q:qv,at:Date.now()},qv==='hi'?'Pretty good':'Kinda ok',R(x.id)?.r==='ok'&&!R(x.id).q);$('#okRow').classList.remove('on');toast('Saved: '+(qv==='hi'?'Pretty good':'Kinda ok')+' — '+x.title,true);renderList();nextUnrated(before)}
+function plK(k){const x=cur();if(!x)return;const before=visible(),L=LBL[x.mode];setRate(x,{r:'played',k,at:Date.now()},L.played+' + '+{like:L.like,ok:L.pok,nah:L.pnah}[k],R(x.id)?.r==='played'&&!R(x.id).k);$('#plRow').classList.remove('on');toast('Saved: '+L.played+', '+{like:L.like,ok:L.pok,nah:L.pnah}[k]+' — '+x.title,true);renderList();nextUnrated(before)}
+function toggle(kind,label){const x=cur();if(!x)return;const src=kind==='fav'?fav:more;snap(kind,x.id,label);if(src[x.id])delete src[x.id];else src[x.id]=1;store('gr-'+kind,src);show(false);renderList();toast((src[x.id]?'Added: ':'Removed: ')+label+' — '+x.title,true)}
+function thumb(dir){const x=cur();if(!x)return;const k=tkey(x),before=visible();snap('thumbs',k,(dir==='up'?'👍 ':'👎 ')+tname(x));if(thumbs[k]===dir)delete thumbs[k];else thumbs[k]=dir;store('gr-thumbs',thumbs);
+  renderList();
+  if(thumbs[k]==='down'&&V.show[mode()]!=='hid'){toast('Hidden: '+tname(x)+'. See them under 🚫 Hidden.',true);const i=before.findIndex(y=>y.id===x.id),nx=before.slice(i+1).concat(before.slice(0,i)).find(y=>thumbs[tkey(y)]!=='down');if(nx)pick(nx.id,S.auto);else show(false)}
+  else{toast(thumbs[k]==='up'?'👍 '+tname(x)+' now sorts first.':thumbs[k]==='down'?'Hidden: '+tname(x)+'.':'Cleared '+tname(x)+'.',true);show(false)}}
+
+/* ---------- copy ratings for Claude ---------- */
+const rkey=x=>{const r=R(x.id);return'r:'+x.id+':'+r.r+(r.q||'')+(r.k||'')};
+function pending(){const a=[];G.forEach(x=>{if(R(x.id)&&!sent[rkey(x)])a.push(rkey(x));if(fav[x.id]&&!sent['f:'+x.id])a.push('f:'+x.id);if(more[x.id]&&!sent['m:'+x.id])a.push('m:'+x.id);if(bad[x.id]&&!sent['b:'+x.id])a.push('b:'+x.id)});Object.entries(thumbs).forEach(([k,d])=>{if(!sent['t:'+k+':'+d])a.push('t:'+k+':'+d)});return a}
+function copyText(t){const box=$('#copyBox');box.value=t;box.style.display='block';return navigator.clipboard?.writeText(t).then(()=>true,()=>{box.select();return false})??Promise.resolve(false)}
+function copy(onlyNew){
+  const isNew=k=>!onlyNew||!sent[k],out=['Game Recommender ratings'+(onlyNew?' (new)':' (all)')];
+  for(const m of['play','make']){
+    const L=LBL[m],all=G.filter(x=>x.mode===m),rated=all.filter(x=>R(x.id)&&isNew(rkey(x)));
+    const line=x=>(m==='make'?'M':'R')+x.round+' #'+x.n+' '+x.title+' ('+(m==='make'?x.genre:x.studio)+')';
+    const grp=(n,a)=>a.length?n+': '+a.map(line).join('; '):'';const by=f=>rated.filter(x=>f(R(x.id)));
+    const ups=Object.entries(thumbs).filter(([k,d])=>k.startsWith(m==='make'?'g:':'s:')&&isNew('t:'+k+':'+d));
+    const lines=[
+      ups.filter(z=>z[1]==='up').length?(m==='make'?'Genres I want more of: ':'Studios I like (send more): ')+ups.filter(z=>z[1]==='up').map(z=>z[0].slice(2)).join(', '):'',
+      ups.filter(z=>z[1]==='down').length?(m==='make'?'Genres to stop sending: ':'Studios to stop sending: ')+ups.filter(z=>z[1]==='down').map(z=>z[0].slice(2)).join(', '):'',
+      grp('Favorites',all.filter(x=>fav[x.id]&&isNew('f:'+x.id))),grp('More like this',all.filter(x=>more[x.id]&&isNew('m:'+x.id))),
+      grp(L.want,by(r=>r.r==='want')),grp("It's ok (pretty good)",by(r=>r.r==='ok'&&r.q==='hi')),grp("It's ok (kinda)",by(r=>r.r==='ok'&&r.q==='lo')),grp("It's ok",by(r=>r.r==='ok'&&!r.q)),grp('Nah',by(r=>r.r==='nah')),
+      grp(L.played+' + '+L.like,by(r=>r.r==='played'&&r.k==='like')),grp(L.played+' + '+L.pok,by(r=>r.r==='played'&&r.k==='ok')),grp(L.played+' + '+L.pnah,by(r=>r.r==='played'&&r.k==='nah')),grp(L.played,by(r=>r.r==='played'&&!r.k)),
+      m==='play'?grp("Trailer wouldn't play",all.filter(x=>bad[x.id]&&isNew('b:'+x.id))):''
+    ].filter(Boolean);
+    const left=all.filter(x=>!R(x.id)).length;
+    if(lines.length||!onlyNew)out.push('',m==='make'?'MAKE (game ideas):':'PLAY (games):',...lines,'Left to rate: '+left);
+  }
+  if(out.length===1){toast('Nothing new to copy.');return}
+  const t=out.join('\n');
+  copyText(t).then(ok=>{pending().forEach(k=>sent[k]=1);store('gr-sent',sent);renderList();toast(ok?'Copied. Paste it to Claude for the next round.':'Select the text in the box and copy it.')});
+}
+function wishlist(){
+  const f=G.filter(x=>fav[x.id]&&x.mode==='play');
+  if(!f.length){toast('No ♥ games yet. Press F on a game to favorite it.');return}
+  const t=f.map(x=>x.steam?x.title+' — '+steamUrl(x):x.title+' — (no Steam page)').join('\n');
+  copyText(t).then(ok=>toast(ok?'Copied '+f.length+' ♥ games as Steam links.':'Select the text in the box and copy it.'));
+}
+
+/* ---------- stats ---------- */
+function bars(rows){return'<div class="bars">'+(rows.length?rows.map(([n,a,b,lab])=>`<div><span>${esc(n)}</span><span class="tr"><i style="width:${b?Math.round(a/b*100):0}%"></i></span><span>${lab??(b?Math.round(a/b*100)+'% of '+b:'—')}</span></div>`).join(''):'<p class="meta">Rate a few first.</p>')+'</div>'}
+function rateBy(items,keyf){const m=new Map();items.forEach(x=>{if(!R(x.id))return;const k=keyf(x);const o=m.get(k)||[0,0];o[1]++;if(likes(x.id))o[0]++;m.set(k,o)});return[...m].sort((a,b)=>b[1][1]-a[1][1]).map(([k,[a,b]])=>[k,a,b])}
+function streaks(){
+  const days=new Set(Object.values(rates).map(r=>r.at&&new Date(r.at).toDateString()).filter(Boolean));
+  const d=new Date();let c=0;if(!days.has(d.toDateString()))d.setDate(d.getDate()-1);while(days.has(d.toDateString())){c++;d.setDate(d.getDate()-1)}
+  const sorted=[...days].map(s=>new Date(s)).sort((a,b)=>a-b);let best=0,run=0,prev=null;sorted.forEach(x=>{run=prev&&Math.round((x-prev)/864e5)===1?run+1:1;best=Math.max(best,run);prev=x});
+  return{c,best,days:days.size};
+}
+function renderStats(){
+  const P=G.filter(x=>x.mode==='play'),M=G.filter(x=>x.mode==='make'),st=streaks();
+  const ratedP=P.filter(x=>R(x.id)).length,ratedM=M.filter(x=>R(x.id)).length;
+  const studios=[...P.reduce((m,x)=>{if(likes(x.id)||fav[x.id])m.set(x.studio,(m.get(x.studio)||0)+1);return m},new Map())].sort((a,b)=>b[1]-a[1]).slice(0,8);
+  $('#stats').innerHTML=`<p class="meta">"Liked" means Want to play / Want to make, or Played it + liked it.</p><div class="st">
+  <div class="box"><h4>Rating streak</h4><p class="big">${st.c} day${st.c===1?'':'s'}</p><p class="meta">Best: ${st.best} · Days with ratings: ${st.days}</p></div>
+  <div class="box"><h4>Rated</h4><p class="big">${ratedP} / ${P.length}</p><p class="meta">games · ideas: ${ratedM} / ${M.length} · ♥ ${Object.keys(fav).length}</p></div>
+  <div class="box"><h4>Like rate by round (Play)</h4>${bars(rateBy(P,x=>'Round '+x.round))}</div>
+  <div class="box"><h4>Like rate by round (Make)</h4>${bars(rateBy(M,x=>'Round '+x.round))}</div>
+  <div class="box"><h4>By genre (Play)</h4>${bars(rateBy(P,x=>x.genre))}</div>
+  <div class="box"><h4>By mood (Play)</h4>${bars(rateBy(P,x=>x.mood))}</div>
+  <div class="box"><h4>By genre (Make)</h4>${bars(rateBy(M,x=>x.genre))}</div>
+  <div class="box"><h4>Top studios (liked or ♥)</h4>${bars(studios.map(([s,n])=>[s,n,studios[0][1],n+' game'+(n>1?'s':'')]))}</div>
+  </div>`;
+}
+
+/* ---------- tabs ---------- */
+function setTab(t){
+  if(t!=='play')pausePlayer();
+  V.tab=t;saveView();
+  $$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  $('#vMain').hidden=!(t==='play'||t==='make');$('#vStats').hidden=t!=='stats';$('#vSet').hidden=t!=='set';
+  if(t==='stats')renderStats();
+  if(t==='play'||t==='make'){q='';$('#q').value='';renderList();show(false)}
+}
+
+/* ---------- backup + sync ---------- */
+function dump(){const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('gr-'))d[k]=localStorage.getItem(k)}return{app:'game-recommender',v:1,at:Date.now(),data:d}}
+function mergeIn(o){
+  if(!o||o.app!=='game-recommender'||!o.data)throw new Error('bad');
+  const inc=k=>{try{return JSON.parse(o.data[k])}catch{return null}};
+  ['gr-fav','gr-more','gr-thumbs','gr-sent','gr-bad'].forEach(k=>{const a=inc(k);if(a&&typeof a==='object')store(k,Object.assign({},a,load(k,{})))});
+  const ri=inc('gr-rates')||{},rl=load('gr-rates',{});Object.entries(ri).forEach(([id,v])=>{if(!rl[id]||(v.at||0)>(rl[id].at||0))rl[id]=v});store('gr-rates',rl);
+  if(!localStorage.getItem('gr-set')&&inc('gr-set'))store('gr-set',inc('gr-set'));
+}
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pack(o){const raw=new TextEncoder().encode(JSON.stringify(o));const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return'GR1:'+b64(z)}
+async function unpack(code){code=code.trim();if(!code.startsWith('GR1:'))throw new Error('bad');const z=unb64(code.slice(4).replace(/\s+/g,''));return JSON.parse(new TextDecoder().decode(new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())))}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,li[data-id]');if(!b)return;
+  if(b.tagName==='BUTTON'){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),120)}
+  const d=b.dataset;
+  if(d.id)return pick(d.id,true);
+  if(d.tab)return setTab(d.tab);
+  if(d.r)return rate(d.r);
+  if(d.q)return okQ(d.q);
+  if(d.k)return plK(d.k);
+  const md=mode();
+  if(d.genre){V.genre[md]=d.genre;saveView();return renderList()}
+  if(d.mood){V.mood[md]=d.mood;saveView();return renderList()}
+  if(d.show){V.show[md]=d.show;saveView();return renderList()}
+  if(d.t){S.theme=d.t;S.bg='';saveSet();return applyLook()}
+  if(d.bg){S.bg=d.bg;saveSet();return applyLook()}
+  if(d.acc){S.acc=d.acc;saveSet();return applyLook()}
+  switch(b.id){
+    case'undo':return doUndo();
+    case'fav':return toggle('fav','♥ Favorite');
+    case'more':return toggle('more','More like this');
+    case'sUp':return thumb('up');
+    case'sDown':return thumb('down');
+    case'prev':return step(-1);
+    case'next':return step(1);
+    case'steamBtn':{const x=cur();if(x?.steam)window.open(steamUrl(x),'_blank','noopener');return}
+    case'ytBtn':case'blkYt':{const x=cur();if(x?.trailer){pausePlayer();window.open(ytUrl(x),'_blank','noopener')}return}
+    case'blkNext':clearTimeout(skipTimer);return step(1,true);
+    case'blkStay':clearTimeout(skipTimer);$('#blkNext').textContent='Next game';return;
+    case'copyNew':return copy(true);
+    case'copyAll':return copy(false);
+    case'wish':return wishlist();
+    case'thBtn':S.th=!S.th;saveSet();applyLook();return toast(S.th?'Theater mode on':'Theater mode off');
+    case'helpBtn':return openHelp();
+    case'helpClose':return $('#help').close();
+    case'resetLook':S.bg='';S.acc='';saveSet();return applyLook();
+    case'bkSave':{const blob=new Blob([JSON.stringify(dump(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='game-recommender-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return toast('Backup saved to your Downloads folder.')}
+    case'bkLoad':return $('#bkFile').click();
+    case'syCopy':return pack(dump()).then(c=>copyText(c).then(ok=>{$('#copyBox').style.display='none';if(ok)toast('Sync code copied. On the other PC: Settings → Paste sync code.');else{$('#syBox').style.display='block';$('#syBox').value=c;$('#syBox').select();toast('Copy the code in the box.')}}));
+    case'syPaste':{const box=$('#syBox');if(box.style.display!=='block'||!box.value.trim()){box.style.display='block';box.value='';box.focus();return toast('Paste the sync code in the box, then click Paste sync code again.')}
+      return unpack(box.value).then(o=>{mergeIn(o);toast('Synced. Reloading…');setTimeout(()=>location.reload(),900)},()=>toast("That code didn't work. Copy it again on the other PC."))}
+  }
+});
+$('#bkFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{mergeIn(JSON.parse(await f.text()));toast('Backup loaded. Reloading…');setTimeout(()=>location.reload(),900)}catch{toast("That file isn't a Game Recommender backup.")}e.target.value=''});
+$('#q').addEventListener('input',e=>{q=e.target.value.trim();renderList()});
+$('#bgc').addEventListener('input',e=>{S.bg=e.target.value;saveSet();applyLook()});
+$('#accc').addEventListener('input',e=>{S.acc=e.target.value;saveSet();applyLook()});
+$('#oW').addEventListener('input',e=>{S.w=+e.target.value;saveSet();applyLook()});
+$('#oTh').addEventListener('change',e=>{S.th=e.target.checked;saveSet();applyLook()});
+$('#oAuto').addEventListener('change',e=>{S.auto=e.target.checked;saveSet()});
+$('#oMute').addEventListener('change',e=>{S.mute=e.target.checked;saveSet();if(ready)S.mute?player.mute():player.unMute()});
+
+/* Chip rows: mouse wheel scrolls sideways, and you can drag them. */
+$$('.chips').forEach(c=>{
+  c.addEventListener('wheel',e=>{if(c.scrollWidth<=c.clientWidth)return;e.preventDefault();c.scrollLeft+=(Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX)},{passive:false});
+  let sx=0,sl=0,down=false,moved=false;
+  c.addEventListener('pointerdown',e=>{if(e.button!==0)return;down=true;moved=false;sx=e.clientX;sl=c.scrollLeft});
+  window.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx;if(!moved&&Math.abs(dx)>5){moved=true;c.classList.add('drag')}if(moved)c.scrollLeft=sl-dx});
+  window.addEventListener('pointerup',()=>{if(!down)return;down=false;setTimeout(()=>c.classList.remove('drag'),0)});
+  c.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+});
+
+/* Keyboard */
+const KEYS=[['Space','Play / pause trailer'],['1 / 2 / 3 / 4','Want to play / It\'s ok / Nah / Played it'],['then 1 / 2 (/ 3)','Pick Kinda ok / Pretty good, or Liked / Ok / Didn\'t like'],['F','♥ Favorite'],['M','More like this'],['G / H','👍 / 👎 studio (genre for ideas)'],['← / →','Previous / next game'],['U  or  Ctrl+Z','Undo'],['T','Theater mode'],['S / Y','Open on Steam / YouTube'],['/','Search'],['C','Copy new ratings'],['W','Copy ♥ wishlist'],['[ / ]','Previous / next tab'],['?','This help'],['Esc','Close popup / leave search']];
+function openHelp(){$('#keyTable').innerHTML=KEYS.map(([k,t])=>`<tr><td>${k.split(' ').map(p=>/^[a-z0-9←→?/\[\]]+$|^Space$|^Esc$|^Ctrl\+Z$/i.test(p)?'<kbd>'+esc(p)+'</kbd>':esc(p)).join(' ')}</td><td>${esc(t)}</td></tr>`).join('');$('#help').showModal()}
+document.addEventListener('keydown',e=>{
+  const tg=e.target,typing=tg.matches?.('input[type=search],input[type=text],textarea');
+  if(e.key==='Escape'){if(typing){tg.blur();return}return}
+  if(typing||e.altKey||e.metaKey)return;
+  if(e.ctrlKey){if(e.key.toLowerCase()==='z'&&(V.tab==='play'||V.tab==='make')){e.preventDefault();doUndo()}return}
+  if($('#help').open&&e.key!=='?')return;
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(k==='?'){e.preventDefault();$('#help').open?$('#help').close():openHelp();return}
+  if(k==='['||k===']'){const t=['play','make','stats','set'];setTab(t[(t.indexOf(V.tab)+(k===']'?1:3))%4]);return}
+  if(k==='t'){$('#thBtn').click();return}
+  if(V.tab!=='play'&&V.tab!=='make')return;
+  if(tg.matches?.('input[type=checkbox],input[type=range],select'))return;
+  const okOn=$('#okRow').classList.contains('on'),plOn=$('#plRow').classList.contains('on');
+  const press=sel=>{const b=$(sel);if(b&&!b.hidden){b.click();return true}};
+  let done=true;
+  if(okOn&&(k==='1'||k==='2'))press('#okRow [data-q="'+(k==='1'?'lo':'hi')+'"]');
+  else if(plOn&&['1','2','3'].includes(k))press('#plRow [data-k="'+['like','ok','nah'][+k-1]+'"]');
+  else switch(k){
+    case' ':if(mode()==='play'&&ready){const s=player.getPlayerState();s===1?player.pauseVideo():player.playVideo()}break;
+    case'1':press('.rate [data-r=want]');break;case'2':press('.rate [data-r=ok]');break;case'3':press('.rate [data-r=nah]');break;case'4':press('.rate [data-r=played]');break;
+    case'f':press('#fav');break;case'm':press('#more');break;case'g':press('#sUp');break;case'h':press('#sDown');break;
+    case'ArrowRight':step(1);break;case'ArrowLeft':step(-1);break;
+    case'u':doUndo();break;case's':press('#steamBtn');break;case'y':press('#ytBtn');break;
+    case'/':$('#q').focus();break;case'c':press('#copyNew');break;case'w':press('#wish');break;
+    default:done=false;
+  }
+  if(done)e.preventDefault();
+});
+
+/* ---------- start ---------- */
+applyLook();
+fetch('games.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{G=d;setTab(V.tab)}).catch(()=>{$('#title').textContent="Couldn't load games.json. Open this from GitHub Pages or a local server, not by double-clicking the file."});
+</script>
+</body>
+</html>
